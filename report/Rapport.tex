@@ -66,14 +66,16 @@ Baseline : classe majoritaire & 0,500 & 0,146 & 0,000 \\
 Régression logistique (poids de classe) & 0,805 & 0,452 & 0,469 \\
 Régression logistique + SMOTE & 0,800 & 0,448 & 0,467 \\
 Random Forest & 0,910 & 0,844 & 0,680 \\
+Random Forest (poids de classe) & 0,911 & 0,833 & 0,797 \\
 Random Forest + SMOTE & 0,906 & 0,803 & 0,750 \\
+HistGradientBoosting & 0,910 & 0,867 & 0,838 \\
 XGBoost & 0,907 & 0,862 & 0,835 \\
 XGBoost + SMOTE & 0,913 & 0,859 & 0,835 \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-Les modèles d'arbres dépassent nettement la régression logistique, ce qui suggère des relations non linéaires (effets de seuil). SMOTE n'améliore pas XGBoost de façon mesurable. Une recherche aléatoire de 40 configurations, dans laquelle SMOTE était une option, retient XGBoost sans SMOTE (300 arbres, profondeur 4, taux d'apprentissage 0,02), avec une AP de validation de 0,871.
+Les modèles d'arbres dépassent nettement la régression logistique, ce qui suggère des relations non linéaires (effets de seuil). HistGradientBoosting sans réglage fait jeu égal avec XGBoost, et pour la forêt aléatoire de simples poids de classe font mieux que SMOTE. SMOTE n'améliore pas XGBoost de façon mesurable. Une recherche aléatoire de 40 configurations, dans laquelle SMOTE était une option, retient XGBoost sans SMOTE (300 arbres, profondeur 4, taux d'apprentissage 0,02), avec une AP de validation de 0,871.
 
 \subsection{Choix du seuil de décision}
 Le seuil est fixé à partir des prédictions hors-pli de l'apprentissage. Faute de montants réels, le coût d'un churner manqué (faux négatif) est exprimé comme un multiple du coût d'une offre de rétention inutile (faux positif). Les seuils ainsi obtenus sont ensuite appliqués tels quels au test :
@@ -97,8 +99,14 @@ Coût FN $= 10\times$ FP & 0,17 & 0,71 & 0,86 & 0,78 & 82 & 33 \\
 \caption{Précision, rappel et F1 selon le seuil (prédictions hors-pli de l'apprentissage).}
 \end{figure}
 
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.72\textwidth]{cout_selon_seuil.png}
+\caption{Coût des erreurs selon le seuil, rapporté au coût de « ne rien faire ». Hypothèse : une offre envoyée à un vrai churner le retient.}
+\end{figure}
+
 \subsection{Évaluation finale sur le test}
-Évalué une seule fois sur les 667 clients du test, le modèle obtient une ROC AUC de 0,925 (IC\,95\,\% bootstrap : 0,876 à 0,963) et une AP de 0,877 (0,811 à 0,928). Sur le même test, la première version repérait 72 churners sur 95 avec 22 fausses alertes ; la version corrigée en repère 77 avec 11 fausses alertes. Avec seulement 95 churners, cet écart reste indicatif.
+Évalué une seule fois sur les 667 clients du test, le modèle obtient une ROC AUC de 0,925 (IC\,95\,\% bootstrap : 0,876 à 0,963) et une AP de 0,877 (0,811 à 0,928). Sur le même test, la première version (dont le modèle « réglé » faisait moins bien que le XGBoost par défaut, F1 0,76 contre 0,78) repérait 72 churners sur 95 avec 22 fausses alertes ; la version corrigée en repère 77 avec 11 fausses alertes. Avec seulement 95 churners, cet écart reste indicatif.
 
 \begin{figure}[h]
 \centering

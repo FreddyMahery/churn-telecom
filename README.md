@@ -23,7 +23,7 @@ Autres corrections :
 - `State` encodé en **one-hot** au lieu d'entiers 0 à 50 qui imposaient un ordre artificiel ; `Area code` traité comme catégorie.
 - Colonnes *charge* retirées avec une justification mesurée : elles valent exactement minutes × tarif (corrélation > 0,99999).
 - **Seuil de décision** choisi sur des prédictions hors-pli de l'apprentissage, et non laissé à 0,5.
-- **Jeu test consulté une seule fois**, avec intervalles de confiance bootstrap.
+- **Jeu test consulté une seule fois**, avec intervalles de confiance bootstrap. (Dans la première version, le XGBoost « réglé » faisait d'ailleurs moins bien sur le test que le XGBoost par défaut : F1 0,76 contre 0,78.)
 - Vocabulaire : le χ² et les importances de variables montrent des **associations**, pas des causes.
 
 ## Comparaison des modèles
@@ -36,11 +36,13 @@ Validation croisée stratifiée à 5 plis, sur l'apprentissage seul (2 666 clien
 | Régression logistique (poids de classe) | 0,805 | 0,452 | 0,469 |
 | Régression logistique + SMOTE | 0,800 | 0,448 | 0,467 |
 | Random Forest | 0,910 | 0,844 | 0,680 |
+| Random Forest (poids de classe) | 0,911 | 0,833 | 0,797 |
 | Random Forest + SMOTE | 0,906 | 0,803 | 0,750 |
+| HistGradientBoosting (scikit-learn) | 0,910 | 0,867 | 0,838 |
 | XGBoost | 0,907 | 0,862 | 0,835 |
 | XGBoost + SMOTE | 0,913 | 0,859 | 0,835 |
 
-Les arbres boostés dominent nettement le modèle linéaire. Une fois évalué proprement, **SMOTE n'apporte rien de mesurable à XGBoost** : la recherche d'hyperparamètres, qui avait le choix, l'a écarté. Le déséquilibre se gère plus simplement par le seuil.
+Les arbres boostés dominent nettement le modèle linéaire, et HistGradientBoosting sans réglage fait jeu égal avec XGBoost. Pour la forêt aléatoire, de simples poids de classe font mieux que SMOTE. Une fois évalué proprement, **SMOTE n'apporte rien de mesurable à XGBoost** : la recherche d'hyperparamètres, qui avait le choix, l'a écarté. Le déséquilibre se gère plus simplement par le seuil.
 
 ## Choisir le seuil selon le coût
 
@@ -56,6 +58,10 @@ Rater un futur churner (faux négatif) coûte un client ; alerter à tort (faux 
 Avec le coût réel d'une offre et la valeur d'un client (en ariary par exemple), il suffit de remplacer le ratio dans `choose_thresholds` ([`src/churn/evaluation.py`](src/churn/evaluation.py)).
 
 ![Précision, rappel et F1 selon le seuil](reports/figures/seuils_hors_pli.png)
+
+![Coût des erreurs selon le seuil](reports/figures/cout_selon_seuil.png)
+
+Le graphique de coût suppose qu'une offre envoyée à un vrai churner le retient ; avec un taux de succès réel de l'offre, le seuil optimal se déplace.
 
 ## Variables les plus associées au churn
 
@@ -92,6 +98,15 @@ notebooks/02_pipeline_corrige  analyse commentée de la version corrigée
 reports/                       résultats chiffrés (CSV, JSON) et figures
 report/                        rapport LaTeX et PDF
 ```
+
+## Exécution
+
+Résultats obtenus le 9 décembre 2026 (Python 3.11, versions figées dans `requirements.txt`). Le notebook d'origine, relancé tel quel avec ces versions, redonne ses chiffres publiés.
+
+## Références et outils
+
+- Documentation : [scikit-learn](https://scikit-learn.org/stable/), [imbalanced-learn](https://imbalanced-learn.org/stable/) (en particulier l'usage de SMOTE dans un `Pipeline`), [XGBoost](https://xgboost.readthedocs.io/).
+- Chawla et al. (2002), *SMOTE: Synthetic Minority Over-sampling Technique*, Journal of Artificial Intelligence Research 16.
 
 ## Données
 

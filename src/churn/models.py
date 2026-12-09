@@ -11,7 +11,7 @@ from imblearn.over_sampling import SMOTE
 from imblearn.pipeline import Pipeline
 from sklearn.compose import ColumnTransformer
 from sklearn.dummy import DummyClassifier
-from sklearn.ensemble import RandomForestClassifier
+from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from xgboost import XGBClassifier
@@ -55,8 +55,13 @@ def candidates(numeric: list[str]) -> dict[str, Pipeline]:
             LogisticRegression(max_iter=2000), numeric, smote=True),
         "Random Forest": make_pipeline(
             RandomForestClassifier(n_estimators=300, random_state=SEED, n_jobs=-1), numeric, smote=False),
+        "Random Forest (poids de classe)": make_pipeline(
+            RandomForestClassifier(n_estimators=300, class_weight="balanced", random_state=SEED, n_jobs=-1),
+            numeric, smote=False),
         "Random Forest + SMOTE": make_pipeline(
             RandomForestClassifier(n_estimators=300, random_state=SEED, n_jobs=-1), numeric, smote=True),
+        "HistGradientBoosting": make_pipeline(
+            HistGradientBoostingClassifier(random_state=SEED), numeric, smote=False),
         "XGBoost": make_pipeline(xgb(), numeric, smote=False),
         "XGBoost + SMOTE": make_pipeline(xgb(), numeric, smote=True),
     }

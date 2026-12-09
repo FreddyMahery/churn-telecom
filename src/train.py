@@ -103,6 +103,24 @@ def plot_threshold_curve(curve: pd.DataFrame, chosen: float, path: Path):
     plt.close(fig)
 
 
+def plot_cost_curve(curve: pd.DataFrame, ratios, path: Path):
+    """Coût total relatif (en unités « coût d'un FP ») selon le seuil, pour plusieurs ratios FN/FP."""
+    fig, ax = plt.subplots(figsize=(7, 4.2))
+    for r in ratios:
+        cost = curve["FP"] + r * curve["FN"]
+        rel = cost / (r * (curve["VP"] + curve["FN"]))  # 1 = coût si l'on ne fait rien
+        ax.plot(curve["seuil"], rel, lw=2, label=f"FN = {r} × FP (min. à {curve['seuil'][cost.idxmin()]:.2f})")
+    ax.axhline(1, color="grey", ls=":", lw=1, label="aucune action de rétention")
+    ax.set_xlabel("Seuil de probabilité")
+    ax.set_ylabel("Coût relatif (1 = ne rien faire)")
+    ax.set_title("Coût des erreurs selon le seuil (hors-pli, apprentissage)")
+    ax.legend(frameon=False, fontsize=8)
+    ax.grid(alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
 def plot_curves(y, proba, path: Path):
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.5))
     RocCurveDisplay.from_predictions(y, proba, ax=axes[0], name="XGBoost réglé")
@@ -169,6 +187,7 @@ def main():
     curve.to_csv(RES / "03_courbe_seuils_hors_pli.csv", index=False)
     chosen = float(thresholds.loc[thresholds["règle"] == "F1 maximal", "seuil"].iloc[0])
     plot_threshold_curve(curve, chosen, FIG / "seuils_hors_pli.png")
+    plot_cost_curve(curve, (1, 2, 5, 10), FIG / "cout_selon_seuil.png")
 
     print("\n[5] Évaluation unique sur le test 20 %")
     final = search.best_estimator_  # déjà réentraîné sur tout l'apprentissage (refit=True)
