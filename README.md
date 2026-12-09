@@ -26,6 +26,28 @@ Autres corrections :
 - **Jeu test consulté une seule fois**, avec intervalles de confiance bootstrap. (Dans la première version, le XGBoost « réglé » faisait d'ailleurs moins bien sur le test que le XGBoost par défaut : F1 0,76 contre 0,78.)
 - Vocabulaire : le χ² et les importances de variables montrent des **associations**, pas des causes.
 
+## Ce que montrent les données
+
+Chiffres calculés sur le fichier d'apprentissage (2 666 clients), avec des intervalles de confiance à 95 %.
+
+![Répartition du churn](reports/figures/eda_01_repartition_churn.png)
+
+Les deux fichiers ont la même proportion de départs, environ 14,5 %. Un modèle qui prédirait « reste » pour tout le monde aurait donc 85 % d'exactitude : c'est pour cela que l'exactitude n'est pas utilisée comme métrique.
+
+![Churn selon les appels au service client](reports/figures/eda_02_appels_service_client.png)
+
+Jusqu'à 3 appels au service client, le taux de churn reste autour de 10 %. À partir de 4 appels, il passe à environ 50 %. Ce saut brusque explique en partie pourquoi les modèles d'arbres battent la régression logistique.
+
+![Churn selon les forfaits](reports/figures/eda_03_forfaits.png)
+
+Les clients qui ont un forfait international partent quatre fois plus souvent (44 % contre 11 %). Ceux qui ont la messagerie vocale partent moins (9 % contre 17 %).
+
+![Interaction minutes de journée et service client](reports/figures/eda_05_minutes_x_appels.png)
+
+Deux profils de départ apparaissent. Les gros consommateurs de journée (plus de 250 minutes) partent beaucoup, peut-être à cause de leur facture. Les petits consommateurs qui appellent souvent le service client partent aussi, peut-être par mécontentement. Ce sont des associations observées : les explications sont des hypothèses à vérifier.
+
+Autres graphiques : [distributions par statut](reports/figures/eda_04_distributions.png), [corrélations](reports/figures/eda_06_correlations.png), [taux de churn par État](reports/figures/eda_07_etats.png).
+
 ## Comparaison des modèles
 
 Validation croisée stratifiée à 5 plis, sur l'apprentissage seul (2 666 clients). AP = précision moyenne (PR AUC), plus parlante que l'AUC quand seuls 14,6 % des clients partent.
@@ -61,6 +83,8 @@ Avec le coût réel d'une offre et la valeur d'un client (en ariary par exemple)
 
 ![Coût des erreurs selon le seuil](reports/figures/cout_selon_seuil.png)
 
+![Matrices de confusion](reports/figures/confusion_test.png)
+
 Le graphique de coût suppose qu'une offre envoyée à un vrai churner le retient ; avec un taux de succès réel de l'offre, le seuil optimal se déplace.
 
 ## Variables les plus associées au churn
@@ -81,6 +105,7 @@ Les minutes consommées en journée, le nombre d'appels au service client et le 
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 # placer churn-bigml-80.csv et churn-bigml-20.csv dans data/raw/ (voir data/README.md)
+python src/eda.py              # graphiques d'exploration
 python src/train.py            # environ 1 minute ; écrit reports/results/ et reports/figures/
 jupyter notebook notebooks/02_pipeline_corrige.ipynb
 ```
@@ -92,6 +117,7 @@ data/README.md                 où télécharger les données (non redistribuée
 src/churn/data.py              chargement et préparation
 src/churn/models.py            pipelines imblearn (prétraitement + SMOTE optionnel + modèle)
 src/churn/evaluation.py        métriques, choix des seuils, bootstrap
+src/eda.py                     graphiques d'exploration des données
 src/train.py                   expérience complète en ligne de commande
 notebooks/01_...originale      version du cours, conservée telle quelle
 notebooks/02_pipeline_corrige  analyse commentée de la version corrigée

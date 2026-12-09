@@ -142,6 +142,23 @@ def plot_curves(y, proba, path: Path):
     plt.close(fig)
 
 
+def plot_confusion(y, proba, threshold: float, path: Path):
+    from sklearn.metrics import ConfusionMatrixDisplay
+    fig, axes = plt.subplots(1, 2, figsize=(9, 3.9))
+    for ax, t in zip(axes, [0.5, threshold]):
+        ConfusionMatrixDisplay.from_predictions(
+            y, (proba >= t).astype(int), display_labels=["Reste", "Part"],
+            cmap="Blues", colorbar=False, ax=ax)
+        ax.set_title(f"Seuil {t:.2f}".replace(".", ","))
+        ax.set_xlabel("Prédit")
+        ax.set_ylabel("Réel")
+        ax.grid(False)
+    fig.suptitle("Matrices de confusion sur le test (667 clients, 95 départs)")
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
 def plot_importance(imp: pd.DataFrame, path: Path):
     top = imp.head(10).iloc[::-1]
     fig, ax = plt.subplots(figsize=(7, 4.5))
@@ -200,6 +217,7 @@ def main():
           f"  AP = {ranking['PR AUC (AP)']:.3f} [{ranking['AP IC95 bas']:.3f}; {ranking['AP IC95 haut']:.3f}]")
     print(at_thr[["règle", "seuil", "précision", "rappel", "F1", "VP", "FP", "FN"]].round(3).to_string(index=False))
     plot_curves(y_test, p_test, FIG / "roc_pr_test.png")
+    plot_confusion(y_test, p_test, chosen, FIG / "confusion_test.png")
 
     print("\n[6] Importance par permutation (test)")
     pi = permutation_importance(final, X_test, y_test, scoring="average_precision",
@@ -222,7 +240,7 @@ def main():
         "duree_s": round(time.time() - t0, 1),
     }
     (RES / "resume.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False))
-    print(f"\nTerminé en {summary['duree_s']} s. Résultats dans {RES}")
+    print(f"\nTerminé en {summary['duree_s']} s. Résultats dans {RES.relative_to(D.ROOT)}")
 
 
 if __name__ == "__main__":

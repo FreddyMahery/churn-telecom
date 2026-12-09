@@ -29,6 +29,32 @@ Deux fichiers sont fournis : \texttt{churn-bigml-80.csv} (apprentissage et valid
 
 Les quatre colonnes \emph{charge} sont retirées : chacune vaut exactement les minutes correspondantes multipliées par un tarif fixe (corrélation supérieure à 0,99999), elles n'apportent donc aucune information.
 
+\section{Exploration des données}
+Les graphiques suivants sont calculés sur le fichier d'apprentissage ; les barres d'erreur sont des intervalles de Wilson à 95\,\%. Les deux fichiers contiennent environ 14,5\,\% de départs : un modèle qui prédirait « reste » pour tout le monde aurait 85\,\% d'exactitude, ce qui justifie l'usage de métriques adaptées au déséquilibre.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.75\textwidth]{eda_02_appels_service_client.png}
+\caption{Taux de churn selon le nombre d'appels au service client.}
+\end{figure}
+
+Le taux de churn est d'environ 11\,\% jusqu'à 3 appels au service client et de 53\,\% à partir de 4. Ce saut brusque est mal capté par un modèle linéaire. Les clients ayant un forfait international partent nettement plus (44\,\% contre 11\,\%), ceux ayant la messagerie vocale un peu moins (9\,\% contre 17\,\%).
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.8\textwidth]{eda_03_forfaits.png}
+\caption{Taux de churn selon les forfaits souscrits.}
+\end{figure}
+
+Le croisement des minutes de journée et des appels au service client fait apparaître deux profils de départ : les gros consommateurs de journée, et les petits consommateurs qui appellent souvent le service client (figure~\ref{fig:profils}). Les explications possibles (facture élevée, mécontentement) restent des hypothèses.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.75\textwidth]{eda_05_minutes_x_appels.png}
+\caption{Taux de churn selon les minutes de journée, pour deux niveaux d'appels au service client.}
+\label{fig:profils}
+\end{figure}
+
 \section{Association des variables catégorielles avec le churn}
 Un test du $\chi^2$ d'indépendance compare la répartition du churn selon les modalités. Le forfait international ($p \approx 5\cdot10^{-46}$), la messagerie vocale ($p \approx 4\cdot10^{-7}$) et l'État ($p \approx 0{,}005$) sont associés au churn ; l'indicatif ne l'est pas ($p \approx 0{,}91$). Ce test établit une \textbf{association}, et non un lien de cause à effet : il ne permet pas de conclure qu'une variable \og influence \fg{} la décision du client.
 
@@ -112,6 +138,12 @@ Coût FN $= 10\times$ FP & 0,17 & 0,71 & 0,86 & 0,78 & 82 & 33 \\
 \centering
 \includegraphics[width=\textwidth]{roc_pr_test.png}
 \caption{Courbes ROC et précision-rappel sur le test.}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.75\textwidth]{confusion_test.png}
+\caption{Matrices de confusion sur le test, au seuil par défaut et au seuil retenu.}
 \end{figure}
 
 \subsection{Variables associées au churn}
