@@ -1,6 +1,6 @@
 # Prédire le désabonnement des clients d'un opérateur télécom
 
-Projet de cours MISA (2025), repris et corrigé en 2026 pour mon portfolio.
+Projet de cours MISA (2025), revu et corrigé en 2026.
 
 **Question métier :** quels clients risquent de résilier leur abonnement, pour leur proposer une offre de rétention avant qu'ils partent ?
 
