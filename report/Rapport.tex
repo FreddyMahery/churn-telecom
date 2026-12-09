@@ -1,0 +1,128 @@
+\documentclass[a4paper,11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[french]{babel}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{geometry}
+\usepackage[hidelinks]{hyperref}
+\geometry{left=2.2cm, right=2.2cm, top=2cm, bottom=2cm}
+\graphicspath{{../reports/figures/}}
+
+\title{Prédiction du désabonnement des clients d'un opérateur télécom\\[4pt]
+\large Projet de cours MISA (2025), version révisée (2026)}
+\author{Freddy MAHERY NOMENA}
+\date{Décembre 2026}
+
+\begin{document}
+\sloppy
+\maketitle
+
+\begin{abstract}
+L'objectif est d'identifier à l'avance les clients susceptibles de résilier leur abonnement afin de cibler une action de rétention. Sur le jeu public \emph{Telecom Churn} (2\,666 clients en apprentissage, 667 en test, environ 14,5\,\% de churn), un modèle XGBoost évalué sans fuite de données atteint sur le test une ROC AUC de 0,925 (IC\,95\,\% : 0,876 à 0,963) et une PR AUC de 0,877 (0,811 à 0,928). Au seuil choisi sur l'apprentissage, il repère 77 des 95 churners avec 11 fausses alertes. Cette version corrige la première, dont l'AUC de validation de 0,985 provenait d'une fuite liée à SMOTE.
+\end{abstract}
+
+\section{Données}
+Deux fichiers sont fournis : \texttt{churn-bigml-80.csv} (apprentissage et validation croisée) et \texttt{churn-bigml-20.csv} (test final). Chaque ligne décrit un client : État, ancienneté, indicatif téléphonique, forfaits international et messagerie vocale, minutes et appels par période, appels au service client, et la cible \texttt{Churn}. Il n'y a ni valeur manquante ni doublon.
+
+Les quatre colonnes \emph{charge} sont retirées : chacune vaut exactement les minutes correspondantes multipliées par un tarif fixe (corrélation supérieure à 0,99999), elles n'apportent donc aucune information.
+
+\section{Association des variables catégorielles avec le churn}
+Un test du $\chi^2$ d'indépendance compare la répartition du churn selon les modalités. Le forfait international ($p \approx 5\cdot10^{-46}$), la messagerie vocale ($p \approx 4\cdot10^{-7}$) et l'État ($p \approx 0{,}005$) sont associés au churn ; l'indicatif ne l'est pas ($p \approx 0{,}91$). Ce test établit une \textbf{association}, et non un lien de cause à effet : il ne permet pas de conclure qu'une variable \og influence \fg{} la décision du client.
+
+\section{Méthode}
+\subsection{Pipeline sans fuite}
+Le prétraitement (one-hot pour \texttt{State} et \texttt{Area code}, codage binaire des forfaits, standardisation des variables numériques), le rééquilibrage SMOTE éventuel et le classifieur forment un unique \texttt{imblearn.pipeline.Pipeline}. Ces étapes sont donc réapprises dans chaque pli de validation croisée, sur la seule partie apprentissage du pli. SMOTE n'intervient qu'à l'entraînement : les plis de validation et le test ne contiennent que des clients réels.
+
+\subsection{Ce qui n'allait pas dans la première version}
+La première version appliquait SMOTE puis un \texttt{MinMaxScaler} à tout l'apprentissage \emph{avant} la validation croisée. SMOTE crée des points par interpolation entre voisins ; les plis de validation contenaient donc des quasi-copies de points d'apprentissage. À hyperparamètres identiques :
+
+\begin{center}
+\begin{tabular}{lc}
+\toprule
+Protocole & ROC AUC en validation croisée \\
+\midrule
+SMOTE et scaler avant la validation croisée (initial) & $0{,}985 \pm 0{,}001$ \\
+SMOTE et scaler dans chaque pli (corrigé) & $0{,}915 \pm 0{,}012$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Les autres corrections sont l'ajout de baselines, le one-hot de \texttt{State} (au lieu d'entiers 0 à 50 qui imposaient un ordre artificiel), un seuil de décision choisi explicitement, et un jeu test consulté une seule fois.
+
+\subsection{Protocole d'évaluation}
+Toutes les comparaisons utilisent une validation croisée stratifiée à 5 plis sur l'apprentissage. La métrique principale est la précision moyenne (AP, aire sous la courbe précision-rappel), plus informative que la ROC AUC lorsque la classe positive est rare : l'AP d'un classement au hasard vaut le taux de churn, soit environ 0,146.
+
+\section{Résultats}
+\subsection{Comparaison des modèles}
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+Modèle & ROC AUC & AP & F1 (seuil 0,5) \\
+\midrule
+Baseline : classe majoritaire & 0,500 & 0,146 & 0,000 \\
+Régression logistique (poids de classe) & 0,805 & 0,452 & 0,469 \\
+Régression logistique + SMOTE & 0,800 & 0,448 & 0,467 \\
+Random Forest & 0,910 & 0,844 & 0,680 \\
+Random Forest + SMOTE & 0,906 & 0,803 & 0,750 \\
+XGBoost & 0,907 & 0,862 & 0,835 \\
+XGBoost + SMOTE & 0,913 & 0,859 & 0,835 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Les modèles d'arbres dépassent nettement la régression logistique, ce qui suggère des relations non linéaires (effets de seuil). SMOTE n'améliore pas XGBoost de façon mesurable. Une recherche aléatoire de 40 configurations, dans laquelle SMOTE était une option, retient XGBoost sans SMOTE (300 arbres, profondeur 4, taux d'apprentissage 0,02), avec une AP de validation de 0,871.
+
+\subsection{Choix du seuil de décision}
+Le seuil est fixé à partir des prédictions hors-pli de l'apprentissage. Faute de montants réels, le coût d'un churner manqué (faux négatif) est exprimé comme un multiple du coût d'une offre de rétention inutile (faux positif). Les seuils ainsi obtenus sont ensuite appliqués tels quels au test :
+
+\begin{center}
+\begin{tabular}{lcccccc}
+\toprule
+Règle (fixée hors-pli) & Seuil & Précision & Rappel & F1 & Repérés / 95 & Fausses alertes \\
+\midrule
+Par défaut & 0,50 & 0,94 & 0,72 & 0,81 & 68 & 4 \\
+F1 maximal (retenu) & 0,35 & 0,88 & 0,81 & 0,84 & 77 & 11 \\
+Coût FN $= 5\times$ FP & 0,29 & 0,83 & 0,82 & 0,83 & 78 & 16 \\
+Coût FN $= 10\times$ FP & 0,17 & 0,71 & 0,86 & 0,78 & 82 & 33 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.72\textwidth]{seuils_hors_pli.png}
+\caption{Précision, rappel et F1 selon le seuil (prédictions hors-pli de l'apprentissage).}
+\end{figure}
+
+\subsection{Évaluation finale sur le test}
+Évalué une seule fois sur les 667 clients du test, le modèle obtient une ROC AUC de 0,925 (IC\,95\,\% bootstrap : 0,876 à 0,963) et une AP de 0,877 (0,811 à 0,928). Sur le même test, la première version repérait 72 churners sur 95 avec 22 fausses alertes ; la version corrigée en repère 77 avec 11 fausses alertes. Avec seulement 95 churners, cet écart reste indicatif.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{roc_pr_test.png}
+\caption{Courbes ROC et précision-rappel sur le test.}
+\end{figure}
+
+\subsection{Variables associées au churn}
+L'importance par permutation mesure la baisse d'AP sur le test lorsqu'on mélange une variable. Les minutes de journée, le nombre d'appels au service client et le forfait international arrivent en tête ; l'État et l'indicatif ne contribuent presque pas. Ces résultats décrivent ce dont le modèle dépend, donc des associations dans les données. Ils suggèrent des pistes (qualité du service client, tarification des gros consommateurs) qu'il faudrait tester, par exemple par une expérience contrôlée, avant d'agir.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.68\textwidth]{importance_permutation.png}
+\caption{Importance par permutation sur le test (moyenne et écart-type sur 20 répétitions).}
+\end{figure}
+
+\section{Limites}
+\begin{itemize}
+  \item Un seul jeu de données public, ancien et américain, sans dimension temporelle.
+  \item Test de 667 clients dont 95 churners : intervalles de confiance larges.
+  \item Ratios de coût illustratifs : ils doivent être remplacés par le coût réel d'une offre et la valeur d'un client.
+\end{itemize}
+
+\section{Conclusion}
+Une évaluation sans fuite ramène la performance annoncée d'une AUC de 0,985 à environ 0,92, ce qui reste un bon niveau pour ce problème. XGBoost sans rééquilibrage, combiné à un seuil abaissé, suffit à traiter le déséquilibre des classes. Le code, les notebooks et les résultats sont reproductibles avec \texttt{python src/train.py}.
+
+\end{document}

@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+# Les données ne sont pas redistribuées : voir data/README.md
+data/raw/*
+!data/raw/.gitkeep
+# Fichiers intermédiaires LaTeX
+report/*.aux
+report/*.log
+report/*.out
+report/*.toc
+report/*.synctex.gz

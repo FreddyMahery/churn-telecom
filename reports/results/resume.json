@@ -1,0 +1,47 @@
+{
+  "meilleurs_parametres_xgb": {
+    "smote": "passthrough",
+    "clf__subsample": 1.0,
+    "clf__n_estimators": 300,
+    "clf__min_child_weight": 1,
+    "clf__max_depth": 4,
+    "clf__learning_rate": 0.02,
+    "clf__colsample_bytree": 0.8
+  },
+  "AP_cv_recherche": 0.8708189455237771,
+  "ROC AUC hors-pli": 0.9194400948562222,
+  "AP hors-pli": 0.8690324678550957,
+  "seuil_retenu_F1_hors_pli": 0.35,
+  "test": {
+    "ROC AUC": 0.9250460066249541,
+    "ROC AUC IC95 bas": 0.8764541448135198,
+    "ROC AUC IC95 haut": 0.963308592523782,
+    "PR AUC (AP)": 0.8766560368506342,
+    "AP IC95 bas": 0.8112284646996998,
+    "AP IC95 haut": 0.9284763171036917,
+    "taux de churn (AP du hasard)": 0.1424287856071964
+  },
+  "test_au_seuil_retenu": {
+    "seuil": 0.35,
+    "précision": 0.875,
+    "rappel": 0.8105263157894737,
+    "F1": 0.8415300546448088,
+    "clients ciblés": 88,
+    "VP": 77,
+    "FP": 11,
+    "FN": 18,
+    "VN": 561
+  },
+  "test_au_seuil_050": {
+    "seuil": 0.5,
+    "précision": 0.9444444444444444,
+    "rappel": 0.7157894736842105,
+    "F1": 0.8143712574850299,
+    "clients ciblés": 72,
+    "VP": 68,
+    "FP": 4,
+    "FN": 27,
+    "VN": 568
+  },
+  "duree_s": 47.8
+}
