@@ -1,10 +1,10 @@
 """Pipeline complet : python src/train.py
 
-1. Montre l'écart entre le protocole initial (SMOTE + scaler avant la CV) et une CV propre.
-2. Compare baselines et modèles en validation croisée stratifiée (apprentissage 80 % seul).
-3. Règle XGBoost (SMOTE oui/non inclus dans la recherche).
-4. Choisit les seuils de décision sur les prédictions hors-pli (jamais sur le test).
-5. Évalue UNE fois sur le fichier test 20 %, avec intervalles bootstrap.
+1. Compare baselines et modèles en validation croisée stratifiée (apprentissage 80 % seul).
+2. Règle XGBoost (SMOTE oui/non inclus dans la recherche).
+3. Choisit les seuils de décision sur les prédictions hors-pli (jamais sur le test).
+4. Évalue UNE fois sur le fichier test 20 %, avec intervalles bootstrap.
+5. Mesure l'importance des variables par permutation (test).
 Sorties : reports/results/*.csv|json et reports/figures/*.png
 """
 from __future__ import annotations
@@ -20,14 +20,12 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from imblearn.over_sampling import SMOTE
 from sklearn.inspection import permutation_importance
 from sklearn.metrics import (PrecisionRecallDisplay, RocCurveDisplay,
                              average_precision_score, f1_score, make_scorer,
                              precision_score, roc_auc_score)
 from sklearn.model_selection import (RandomizedSearchCV, StratifiedKFold,
-                                     cross_val_predict, cross_val_score, cross_validate)
-from sklearn.preprocessing import MinMaxScaler
+                                     cross_val_predict, cross_validate)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from churn import data as D  # noqa: E402
@@ -40,29 +38,6 @@ CV = StratifiedKFold(n_splits=5, shuffle=True, random_state=M.SEED)
 SCORING = {"roc_auc": "roc_auc", "ap": "average_precision",
            "f1": make_scorer(f1_score, zero_division=0), "recall": "recall",
            "precision": make_scorer(precision_score, zero_division=0)}
-
-
-def original_protocol_gap(X, y) -> pd.DataFrame:
-    """Reproduit la CV du notebook initial et la compare à une CV propre, à hyperparamètres égaux."""
-    Xo = X.drop(columns=["Area code"]).copy()
-    Xo["State"] = Xo["State"].astype("category").cat.codes
-    for c in D.BINARY:
-        Xo[c] = Xo[c].map({"No": 0, "Yes": 1})
-    params = dict(n_estimators=100, max_depth=10, learning_rate=0.3)
-
-    # Protocole initial : SMOTE puis MinMaxScaler sur tout l'apprentissage, PUIS validation croisée
-    X_res, y_res = SMOTE(random_state=M.SEED).fit_resample(Xo, y)
-    X_res = MinMaxScaler().fit_transform(X_res)
-    leaky = cross_val_score(M.xgb(**params), X_res, y_res, cv=CV, scoring="roc_auc")
-
-    # Protocole corrigé : mêmes paramètres, SMOTE + prétraitement dans chaque pli
-    pipe = M.make_pipeline(M.xgb(**params), D.numeric_columns(X), smote=True)
-    clean = cross_val_score(pipe, X, y, cv=CV, scoring="roc_auc")
-    return pd.DataFrame({
-        "protocole": ["Initial : SMOTE + scaler avant la CV", "Corrigé : SMOTE + scaler dans chaque pli"],
-        "ROC AUC CV moyenne": [leaky.mean(), clean.mean()],
-        "écart-type": [leaky.std(), clean.std()],
-    })
 
 
 def compare_models(X, y) -> pd.DataFrame:
@@ -179,22 +154,17 @@ def main():
     print(f"Apprentissage : {X_train.shape}, churn = {y_train.mean():.1%} | "
           f"Test : {X_test.shape}, churn = {y_test.mean():.1%}")
 
-    print("\n[1] Protocole initial vs corrigé")
-    gap = original_protocol_gap(X_train, y_train)
-    print(gap.to_string(index=False))
-    gap.to_csv(RES / "01_ecart_protocole.csv", index=False)
-
-    print("\n[2] Comparaison des modèles (CV stratifiée 5 plis, apprentissage seul)")
+    print("\n[1] Comparaison des modèles (CV stratifiée 5 plis, apprentissage seul)")
     comp = compare_models(X_train, y_train)
     comp.to_csv(RES / "02_comparaison_modeles_cv.csv", index=False)
 
-    print("\n[3] Réglage XGBoost (critère : précision moyenne / PR AUC)")
+    print("\n[2] Réglage XGBoost (critère : précision moyenne / PR AUC)")
     search = tune_xgb(X_train, y_train)
     best = {k: (type(v).__name__ if not isinstance(v, (int, float, str)) else v)
             for k, v in search.best_params_.items()}
     print("  meilleurs paramètres :", best, f"AP CV = {search.best_score_:.3f}")
 
-    print("\n[4] Seuils choisis sur prédictions hors-pli")
+    print("\n[3] Seuils choisis sur prédictions hors-pli")
     p_oof = cross_val_predict(search.best_estimator_, X_train, y_train, cv=CV,
                               method="predict_proba", n_jobs=-1)[:, 1]
     oof_scores = {"ROC AUC hors-pli": roc_auc_score(y_train, p_oof),
@@ -206,7 +176,7 @@ def main():
     plot_threshold_curve(curve, chosen, FIG / "seuils_hors_pli.png")
     plot_cost_curve(curve, (1, 2, 5, 10), FIG / "cout_selon_seuil.png")
 
-    print("\n[5] Évaluation unique sur le test 20 %")
+    print("\n[4] Évaluation unique sur le test 20 %")
     final = search.best_estimator_  # déjà réentraîné sur tout l'apprentissage (refit=True)
     p_test = final.predict_proba(X_test)[:, 1]
     ranking = E.ranking_scores(y_test, p_test)
@@ -219,7 +189,7 @@ def main():
     plot_curves(y_test, p_test, FIG / "roc_pr_test.png")
     plot_confusion(y_test, p_test, chosen, FIG / "confusion_test.png")
 
-    print("\n[6] Importance par permutation (test)")
+    print("\n[5] Importance par permutation (test)")
     pi = permutation_importance(final, X_test, y_test, scoring="average_precision",
                                 n_repeats=20, random_state=M.SEED, n_jobs=-1)
     imp = (pd.DataFrame({"variable": X_test.columns, "baisse AP moy.": pi.importances_mean,

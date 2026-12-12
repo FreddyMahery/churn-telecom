@@ -113,7 +113,6 @@ src/churn/models.py            pipelines imblearn (prétraitement + SMOTE option
 src/churn/evaluation.py        métriques, choix des seuils, bootstrap
 src/eda.py                     graphiques d'exploration des données
 src/train.py                   expérience complète en ligne de commande
-notebooks/01_...originale      version du cours, conservée telle quelle
 notebooks/02_pipeline_corrige  analyse commentée du pipeline final
 reports/                       résultats chiffrés (CSV, JSON) et figures
 report/                        rapport LaTeX et PDF
@@ -121,7 +120,7 @@ report/                        rapport LaTeX et PDF
 
 ## Exécution
 
-Résultats obtenus le 9 décembre 2026 (Python 3.11, versions figées dans `requirements.txt`). Le notebook d'origine, relancé tel quel avec ces versions, redonne ses chiffres publiés.
+Résultats obtenus le 9 décembre 2026 (Python 3.11, versions figées dans `requirements.txt`).
 
 ## Références et outils
 

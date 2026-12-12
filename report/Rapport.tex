@@ -12,7 +12,7 @@
 \graphicspath{{../reports/figures/}}
 
 \title{Prédiction du désabonnement des clients d'un opérateur télécom\\[4pt]
-\large Projet de cours MISA (2025), version révisée (2026)}
+\large Projet de cours MISA (2025), repris et approfondi en 2026}
 \author{Freddy MAHERY NOMENA}
 \date{Décembre 2026}
 
@@ -21,7 +21,7 @@
 \maketitle
 
 \begin{abstract}
-L'objectif est d'identifier à l'avance les clients susceptibles de résilier leur abonnement afin de cibler une action de rétention. Sur le jeu public \emph{Telecom Churn} (2\,666 clients en apprentissage, 667 en test, environ 14,5\,\% de churn), un modèle XGBoost évalué sans fuite de données atteint sur le test une ROC AUC de 0,925 (IC\,95\,\% : 0,876 à 0,963) et une PR AUC de 0,877 (0,811 à 0,928). Au seuil choisi sur l'apprentissage, il repère 77 des 95 churners avec 11 fausses alertes. Cette version corrige la première, dont l'AUC de validation de 0,985 provenait d'une fuite liée à SMOTE.
+L'objectif est d'identifier à l'avance les clients susceptibles de résilier leur abonnement afin de cibler une action de rétention. Sur le jeu public \emph{Telecom Churn} (2\,666 clients en apprentissage, 667 en test, environ 14,5\,\% de churn), un modèle XGBoost évalué en validation croisée stricte atteint sur le test une ROC AUC de 0,925 (IC\,95\,\% : 0,876 à 0,963) et une PR AUC de 0,877 (0,811 à 0,928). Au seuil choisi sur l'apprentissage, il repère 77 des 95 churners avec 11 fausses alertes.
 \end{abstract}
 
 \section{Données}
@@ -59,24 +59,8 @@ Le croisement des minutes de journée et des appels au service client fait appar
 Un test du $\chi^2$ d'indépendance compare la répartition du churn selon les modalités. Le forfait international ($p \approx 5\cdot10^{-46}$), la messagerie vocale ($p \approx 4\cdot10^{-7}$) et l'État ($p \approx 0{,}005$) sont associés au churn ; l'indicatif ne l'est pas ($p \approx 0{,}91$). Ce test établit une \textbf{association}, et non un lien de cause à effet : il ne permet pas de conclure qu'une variable \og influence \fg{} la décision du client.
 
 \section{Méthode}
-\subsection{Pipeline sans fuite}
+\subsection{Un prétraitement appris dans chaque pli}
 Le prétraitement (one-hot pour \texttt{State} et \texttt{Area code}, codage binaire des forfaits, standardisation des variables numériques), le rééquilibrage SMOTE éventuel et le classifieur forment un unique \texttt{imblearn.pipeline.Pipeline}. Ces étapes sont donc réapprises dans chaque pli de validation croisée, sur la seule partie apprentissage du pli. SMOTE n'intervient qu'à l'entraînement : les plis de validation et le test ne contiennent que des clients réels.
-
-\subsection{Ce qui n'allait pas dans la première version}
-La première version appliquait SMOTE puis un \texttt{MinMaxScaler} à tout l'apprentissage \emph{avant} la validation croisée. SMOTE crée des points par interpolation entre voisins ; les plis de validation contenaient donc des quasi-copies de points d'apprentissage. À hyperparamètres identiques :
-
-\begin{center}
-\begin{tabular}{lc}
-\toprule
-Protocole & ROC AUC en validation croisée \\
-\midrule
-SMOTE et scaler avant la validation croisée (initial) & $0{,}985 \pm 0{,}001$ \\
-SMOTE et scaler dans chaque pli (corrigé) & $0{,}915 \pm 0{,}012$ \\
-\bottomrule
-\end{tabular}
-\end{center}
-
-Les autres corrections sont l'ajout de baselines, le one-hot de \texttt{State} (au lieu d'entiers 0 à 50 qui imposaient un ordre artificiel), un seuil de décision choisi explicitement, et un jeu test consulté une seule fois.
 
 \subsection{Protocole d'évaluation}
 Toutes les comparaisons utilisent une validation croisée stratifiée à 5 plis sur l'apprentissage. La métrique principale est la précision moyenne (AP, aire sous la courbe précision-rappel), plus informative que la ROC AUC lorsque la classe positive est rare : l'AP d'un classement au hasard vaut le taux de churn, soit environ 0,146.
@@ -132,7 +116,7 @@ Coût FN $= 10\times$ FP & 0,17 & 0,71 & 0,86 & 0,78 & 82 & 33 \\
 \end{figure}
 
 \subsection{Évaluation finale sur le test}
-Évalué une seule fois sur les 667 clients du test, le modèle obtient une ROC AUC de 0,925 (IC\,95\,\% bootstrap : 0,876 à 0,963) et une AP de 0,877 (0,811 à 0,928). Sur le même test, la première version (dont le modèle « réglé » faisait moins bien que le XGBoost par défaut, F1 0,76 contre 0,78) repérait 72 churners sur 95 avec 22 fausses alertes ; la version corrigée en repère 77 avec 11 fausses alertes. Avec seulement 95 churners, cet écart reste indicatif.
+Évalué une seule fois sur les 667 clients du test, le modèle obtient une ROC AUC de 0,925 (IC\,95\,\% bootstrap : 0,876 à 0,963) et une AP de 0,877 (0,811 à 0,928). Au seuil retenu, il repère 77 des 95 churners avec 11 fausses alertes (précision 0,88, rappel 0,81). Avec seulement 95 churners, les intervalles de confiance restent larges.
 
 \begin{figure}[h]
 \centering
@@ -163,6 +147,6 @@ L'importance par permutation mesure la baisse d'AP sur le test lorsqu'on mélang
 \end{itemize}
 
 \section{Conclusion}
-Une évaluation sans fuite ramène la performance annoncée d'une AUC de 0,985 à environ 0,92, ce qui reste un bon niveau pour ce problème. XGBoost sans rééquilibrage, combiné à un seuil abaissé, suffit à traiter le déséquilibre des classes. Le code, les notebooks et les résultats sont reproductibles avec \texttt{python src/train.py}.
+Évalué de façon stricte, le modèle atteint une ROC AUC de 0,925 sur des clients jamais vus et repère 77 des 95 départs au seuil retenu : un bon niveau pour ce problème. XGBoost sans rééquilibrage, combiné à un seuil abaissé, suffit à traiter le déséquilibre des classes. Le code, le notebook et les résultats sont reproductibles avec \texttt{python src/train.py}.
 
 \end{document}

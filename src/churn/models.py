@@ -45,7 +45,7 @@ def xgb(**kw) -> XGBClassifier:
 
 
 def candidates(numeric: list[str]) -> dict[str, Pipeline]:
-    """Baselines + modèles du projet initial, avec et sans SMOTE."""
+    """Baselines et modèles comparés, avec et sans SMOTE."""
     return {
         "Baseline : classe majoritaire": make_pipeline(
             DummyClassifier(strategy="prior"), numeric, smote=False),

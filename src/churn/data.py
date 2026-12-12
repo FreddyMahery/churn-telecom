@@ -39,7 +39,7 @@ def _read(name: str, data_dir: Path) -> pd.DataFrame:
 
 
 def prepare(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
-    """Sépare X / y. Aucune statistique n'est apprise ici (pas de fuite possible)."""
+    """Sépare X / y. Aucune statistique n'est apprise ici : tout est appris dans le pipeline, pli par pli."""
     df = df.drop(columns=REDUNDANT).copy()
     df["Area code"] = df["Area code"].astype(str)
     y = df.pop(TARGET).astype(int)
