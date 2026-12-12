@@ -1,29 +1,23 @@
 # Prédire le désabonnement des clients d'un opérateur télécom
 
-Projet de cours MISA (2025), revu et corrigé en 2026.
+Projet de cours MISA (2025), repris et approfondi en 2026.
 
 **Question métier :** quels clients risquent de résilier leur abonnement, pour leur proposer une offre de rétention avant qu'ils partent ?
 
-**Résultat :** un pipeline XGBoost évalué sans fuite de données, qui sur le jeu test (667 clients, 95 churners) atteint une **ROC AUC de 0,925** (IC 95 % : 0,876 à 0,963) et une **PR AUC de 0,877** (IC 95 % : 0,811 à 0,928, contre 0,14 pour le hasard). Au seuil retenu, il repère **77 churners sur 95 avec 11 fausses alertes**.
+**Résultat :** un pipeline XGBoost évalué en validation croisée stricte, qui sur le jeu test (667 clients, 95 churners) atteint une **ROC AUC de 0,925** (IC 95 % : 0,876 à 0,963) et une **PR AUC de 0,877** (IC 95 % : 0,811 à 0,928, contre 0,14 pour le hasard). Au seuil retenu, il repère **77 churners sur 95 avec 11 fausses alertes**.
 
 ![Courbes ROC et précision-rappel](reports/figures/roc_pr_test.png)
 
-## Ce que la reprise a corrigé
+## Méthode
 
-La première version (conservée dans [`notebooks/01_version_cours_originale.ipynb`](notebooks/01_version_cours_originale.ipynb)) annonçait une AUC de validation croisée de **0,985**. Ce chiffre venait d'une fuite : SMOTE et le scaler étaient appliqués à tout l'apprentissage *avant* la validation croisée, si bien que chaque pli de validation contenait des points synthétiques fabriqués à partir des points d'apprentissage.
+Chaque modèle suit le même protocole, pour que ses scores tiennent sur des clients jamais vus :
 
-| Protocole (mêmes hyperparamètres XGBoost) | ROC AUC en CV |
-|---|---|
-| Initial : SMOTE + scaler avant la CV | 0,985 ± 0,001 |
-| Corrigé : SMOTE + scaler dans chaque pli (`imblearn.Pipeline`) | **0,915 ± 0,012** |
-
-Autres corrections :
-
-- **Baselines** ajoutées (classe majoritaire, régression logistique) pour situer les scores.
-- `State` encodé en **one-hot** au lieu d'entiers 0 à 50 qui imposaient un ordre artificiel ; `Area code` traité comme catégorie.
+- **Jeu test mis de côté dès le départ** (667 clients) et consulté une seule fois, avec intervalles de confiance bootstrap.
+- **Prétraitement appris dans chaque pli** : normalisation et rééquilibrage (SMOTE, testé en option) sont ajustés sur la seule partie apprentissage du pli, grâce à un `imblearn.Pipeline`.
+- **Références simples** (classe majoritaire, régression logistique) pour situer les scores.
+- `State` encodé en **one-hot**, sans ordre artificiel entre États ; `Area code` traité comme catégorie.
 - Colonnes *charge* retirées avec une justification mesurée : elles valent exactement minutes × tarif (corrélation > 0,99999).
 - **Seuil de décision** choisi sur des prédictions hors-pli de l'apprentissage, et non laissé à 0,5.
-- **Jeu test consulté une seule fois**, avec intervalles de confiance bootstrap. (Dans la première version, le XGBoost « réglé » faisait d'ailleurs moins bien sur le test que le XGBoost par défaut : F1 0,76 contre 0,78.)
 - Vocabulaire : le χ² et les importances de variables montrent des **associations**, pas des causes.
 
 ## Ce que montrent les données
@@ -64,7 +58,7 @@ Validation croisée stratifiée à 5 plis, sur l'apprentissage seul (2 666 clien
 | XGBoost | 0,907 | 0,862 | 0,835 |
 | XGBoost + SMOTE | 0,913 | 0,859 | 0,835 |
 
-Les arbres boostés dominent nettement le modèle linéaire, et HistGradientBoosting sans réglage fait jeu égal avec XGBoost. Pour la forêt aléatoire, de simples poids de classe font mieux que SMOTE. Une fois évalué proprement, **SMOTE n'apporte rien de mesurable à XGBoost** : la recherche d'hyperparamètres, qui avait le choix, l'a écarté. Le déséquilibre se gère plus simplement par le seuil.
+Les arbres boostés dominent nettement le modèle linéaire, et HistGradientBoosting sans réglage fait jeu égal avec XGBoost. Pour la forêt aléatoire, de simples poids de classe font mieux que SMOTE. Évalué dans chaque pli, **SMOTE n'apporte rien de mesurable à XGBoost** : la recherche d'hyperparamètres, qui avait le choix, l'a écarté. Le déséquilibre se gère plus simplement par le seuil.
 
 ## Choisir le seuil selon le coût
 
@@ -120,7 +114,7 @@ src/churn/evaluation.py        métriques, choix des seuils, bootstrap
 src/eda.py                     graphiques d'exploration des données
 src/train.py                   expérience complète en ligne de commande
 notebooks/01_...originale      version du cours, conservée telle quelle
-notebooks/02_pipeline_corrige  analyse commentée de la version corrigée
+notebooks/02_pipeline_corrige  analyse commentée du pipeline final
 reports/                       résultats chiffrés (CSV, JSON) et figures
 report/                        rapport LaTeX et PDF
 ```
