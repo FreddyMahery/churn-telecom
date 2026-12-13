@@ -101,7 +101,7 @@ pip install -r requirements.txt
 # placer churn-bigml-80.csv et churn-bigml-20.csv dans data/raw/ (voir data/README.md)
 python src/eda.py              # graphiques d'exploration
 python src/train.py            # environ 1 minute ; écrit reports/results/ et reports/figures/
-jupyter notebook notebooks/02_pipeline_corrige.ipynb
+jupyter notebook notebooks/analyse_churn.ipynb
 ```
 
 ## Organisation
@@ -113,7 +113,7 @@ src/churn/models.py            pipelines imblearn (prétraitement + SMOTE option
 src/churn/evaluation.py        métriques, choix des seuils, bootstrap
 src/eda.py                     graphiques d'exploration des données
 src/train.py                   expérience complète en ligne de commande
-notebooks/02_pipeline_corrige  analyse commentée du pipeline final
+notebooks/analyse_churn.ipynb  analyse commentée du pipeline final
 reports/                       résultats chiffrés (CSV, JSON) et figures
 report/                        rapport LaTeX et PDF
 ```
